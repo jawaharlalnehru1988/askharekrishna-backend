@@ -28,7 +28,7 @@ class DebateCategoryAdmin(admin.ModelAdmin):
 
 class DebateArticleTranslationInline(admin.StackedInline):
     model = DebateArticleTranslation
-    extra = 7
+    extra = 0
     max_num = 7
     fields = ('language', 'debateCategory', 'subTopic', 'article', 'audioPath', 'generate_mcq_action')
     readonly_fields = ('generate_mcq_action',)

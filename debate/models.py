@@ -98,8 +98,8 @@ class DebateArticleTranslation(models.Model):
         blank=True,
         related_name='article_translations',
     )
-    subTopic = models.CharField(max_length=255)
-    article = models.TextField()
+    subTopic = models.CharField(max_length=255, blank=True, default='')
+    article = models.TextField(blank=True, default='')
     audioPath = models.FileField(upload_to='debate/audio/', max_length=500, blank=True, null=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
