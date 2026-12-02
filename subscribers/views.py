@@ -1,15 +1,19 @@
 import json
 import base64
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
+from django.db.models import Q
+from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from .models import Subscriber, SubscriberQuizAttempt
+from .models import Subscriber, SubscriberQuizAttempt, ProgramAnnouncement, ProgramRSVP
 from .serializers import (
     SubscriberSerializer,
     SubscriberQuizAttemptSerializer,
     SubscriberQuizAttemptCreateSerializer,
     GoogleAuthSerializer,
+    ProgramAnnouncementSerializer,
 )
 
 
@@ -71,12 +75,13 @@ class SubscriberViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         validated = serializer.validated_data
 
-        phone = validated.get('phone_number')
-        email = validated.get('email')
+        phone = (validated.get('phone_number') or '').strip()
+        email = (validated.get('email') or '').strip()
+        phone_digits = ''.join(ch for ch in phone if ch.isdigit())
 
-        if not phone and not email:
+        if not phone or len(phone_digits) < 10:
             return Response(
-                {'detail': 'Either phone_number or email is required.'},
+                {'phone_number': 'A valid phone or WhatsApp number (at least 10 digits) is required.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -266,4 +271,80 @@ class SubscriberDashboardView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class ProgramAnnouncementViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = ProgramAnnouncementSerializer
+
+    def get_queryset(self):
+        qs = ProgramAnnouncement.objects.filter(is_published=True).prefetch_related('rsvps')
+        lang = (self.request.query_params.get('language') or '').strip().lower()
+        if lang and lang != 'all':
+            qs = qs.filter(Q(target_language='all') | Q(target_language__iexact=lang))
+        return qs.order_by('program_date', '-created_at')
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        identifier = (
+            self.request.query_params.get('identifier')
+            or self.request.query_params.get('email')
+            or self.request.query_params.get('phone_number')
+            or ''
+        ).strip()
+        ctx['subscriber'] = _find_subscriber(identifier) if identifier else None
+        return ctx
+
+    @action(detail=True, methods=['post'], url_path='rsvp', permission_classes=[permissions.AllowAny])
+    def rsvp(self, request, pk=None):
+        program = self.get_object()
+        identifier = (
+            request.data.get('identifier')
+            or request.data.get('email')
+            or request.data.get('phone_number')
+            or ''
+        ).strip()
+        subscriber = _find_subscriber(identifier)
+        if not subscriber:
+            return Response(
+                {'detail': 'Please sign in or subscribe before registering for this program.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        rsvp_obj, created = ProgramRSVP.objects.get_or_create(program=program, subscriber=subscriber)
+        if not created and request.data.get('action') == 'cancel':
+            rsvp_obj.delete()
+            return Response(
+                {'rsvped': False, 'rsvp_count': program.rsvps.count()},
+                status=status.HTTP_200_OK,
+            )
+        return Response(
+            {'rsvped': True, 'created': created, 'rsvp_count': program.rsvps.count()},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class SubscriberUnsubscribeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        token = (request.query_params.get('token') or '').strip()
+        if not token:
+            return HttpResponse('<h2>Invalid unsubscribe link.</h2>', status=400)
+        signer = TimestampSigner(salt='subscriber-unsubscribe')
+        try:
+            sub_id = signer.unsign(token, max_age=60 * 60 * 24 * 90)
+            subscriber = Subscriber.objects.filter(pk=int(sub_id)).first()
+            if not subscriber:
+                return HttpResponse('<h2>Subscriber not found.</h2>', status=404)
+            subscriber.is_active = False
+            subscriber.save(update_fields=['is_active'])
+            return HttpResponse(
+                '<html><body style="font-family:sans-serif;text-align:center;padding:48px;">'
+                '<h2>Hare Krishna! You have been unsubscribed.</h2>'
+                '<p>You will no longer receive program notification emails from Ask Hare Krishna.</p>'
+                '<p><a href="https://askharekrishna.com">Return to Ask Hare Krishna</a></p>'
+                '</body></html>'
+            )
+        except (BadSignature, SignatureExpired, ValueError):
+            return HttpResponse('<h2>This unsubscribe link is invalid or expired.</h2>', status=400)
 

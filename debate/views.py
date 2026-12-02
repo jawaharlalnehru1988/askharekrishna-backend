@@ -53,18 +53,25 @@ class DebateArticleViewSet(viewsets.ModelViewSet):
             slug = None
 
         # Cache standard catalog requests only (when no filters are provided other than language)
+        import hashlib
         from django.core.cache import cache
+        from django.db.models import Count, Max, Prefetch
+        from .models import DebateArticleTranslation, DebateCategoryTranslation
+
         filter_keys = set(request.query_params.keys()) - {'language', 'format'}
         is_standard_catalog = len(filter_keys) == 0 and not slug
-        cache_key = f"debate_catalog_v3_{req_lang}" if is_standard_catalog else None
+        cache_key = None
+        if is_standard_catalog:
+            art_sig = DebateArticle.objects.aggregate(c=Count('id'), u=Max('updated_at'))
+            tr_sig = DebateArticleTranslation.objects.filter(language=req_lang).aggregate(c=Count('id'), u=Max('updated_at'))
+            ver_raw = f"{art_sig['c']}|{art_sig['u']}|{tr_sig['c']}|{tr_sig['u']}"
+            ver_hash = hashlib.md5(ver_raw.encode('utf-8')).hexdigest()[:12]
+            cache_key = f"debate_catalog_v4_{req_lang}_{ver_hash}"
 
         if cache_key:
             cached_data = cache.get(cache_key)
             if cached_data is not None:
                 return Response(cached_data)
-
-        from django.db.models import Prefetch
-        from .models import DebateArticleTranslation, DebateCategoryTranslation
 
         art_trans_qs = (
             DebateArticleTranslation.objects.filter(language=req_lang)
@@ -204,6 +211,7 @@ class DebateQuestionViewSet(viewsets.ReadOnlyModelViewSet):
         'id': ['exact'],
         'debate_article': ['exact'],
         'debate_article__slug': ['exact'],
+        'language': ['exact'],
         'debate_article__translations__language': ['exact'],
         'is_active': ['exact'],
     }

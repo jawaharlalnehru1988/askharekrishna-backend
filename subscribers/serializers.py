@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Subscriber, SubscriberQuizAttempt
+from .models import Subscriber, SubscriberQuizAttempt, ProgramAnnouncement, ProgramRSVP
 
 
 class SubscriberSerializer(serializers.ModelSerializer):
@@ -45,7 +45,7 @@ class SubscriberQuizAttemptCreateSerializer(serializers.Serializer):
     identifier = serializers.CharField(max_length=254, required=False, allow_blank=True)
     article_id = serializers.IntegerField(min_value=1)
     article_title = serializers.CharField(max_length=255)
-    quiz_type = serializers.ChoiceField(choices=['pooja_vidhi', 'story'])
+    quiz_type = serializers.ChoiceField(choices=['pooja_vidhi', 'story', 'debate'])
     score = serializers.IntegerField(min_value=0)
     total_questions = serializers.IntegerField(min_value=1)
 
@@ -64,4 +64,44 @@ class GoogleAuthSerializer(serializers.Serializer):
     picture = serializers.CharField(max_length=500, required=False, allow_blank=True)
     google_id = serializers.CharField(max_length=255, required=False, allow_blank=True)
     language = serializers.CharField(max_length=80, required=False, default='en')
+
+
+class ProgramAnnouncementSerializer(serializers.ModelSerializer):
+    poster_image_url = serializers.SerializerMethodField()
+    rsvp_count = serializers.SerializerMethodField()
+    has_rsvped = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProgramAnnouncement
+        fields = [
+            'id',
+            'title',
+            'description',
+            'program_date',
+            'venue_or_mode',
+            'join_url',
+            'poster_image_url',
+            'target_language',
+            'target_place',
+            'rsvp_count',
+            'has_rsvped',
+            'created_at',
+        ]
+
+    def get_poster_image_url(self, obj):
+        if not obj.poster_image:
+            return None
+        url = obj.poster_image.url
+        if url.startswith('http'):
+            return url
+        return f"https://api.askharekrishna.com{url}"
+
+    def get_rsvp_count(self, obj):
+        return obj.rsvps.count()
+
+    def get_has_rsvped(self, obj):
+        subscriber = self.context.get('subscriber')
+        if not subscriber:
+            return False
+        return obj.rsvps.filter(subscriber=subscriber).exists()
 

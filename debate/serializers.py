@@ -5,7 +5,7 @@ from .models import DebateArticle, DebateCategory, DebateQuestion, DebateQuestio
 class DebateQuestionOptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = DebateQuestionOption
-        fields = ['order', 'option_text', 'is_correct']
+        fields = ['id', 'order', 'option_text', 'is_correct']
 
 
 class DebateQuestionSerializer(serializers.ModelSerializer):
@@ -13,7 +13,7 @@ class DebateQuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DebateQuestion
-        fields = ['order', 'question_text', 'is_active', 'options']
+        fields = ['id', 'order', 'question_text', 'is_active', 'options']
 
 
 class DebateArticleTranslationSerializer(serializers.ModelSerializer):
@@ -75,6 +75,7 @@ class DebateArticleListItemSerializer(serializers.ModelSerializer):
     audioPath = serializers.SerializerMethodField()
     previousArticle = serializers.SerializerMethodField()
     nextArticle = serializers.SerializerMethodField()
+    questions = serializers.SerializerMethodField()
 
     class Meta:
         model = DebateArticle
@@ -90,6 +91,7 @@ class DebateArticleListItemSerializer(serializers.ModelSerializer):
             'audioPath',
             'previousArticle',
             'nextArticle',
+            'questions',
         ]
 
     def _get_translation(self, obj):
@@ -169,6 +171,14 @@ class DebateArticleListItemSerializer(serializers.ModelSerializer):
             'subTopic': t.subTopic if t else '',
             'order': next_art.order,
         }
+
+    def get_questions(self, obj):
+        request = self.context.get('request')
+        if not request or not (request.query_params.get('slug') or request.query_params.get('id') or request.query_params.get('include_content') == 'true'):
+            return []
+        lang = request.query_params.get('language', 'en')
+        qs = obj.questions.filter(language=lang, is_active=True).prefetch_related('options').order_by('order', 'id')
+        return DebateQuestionSerializer(qs, many=True).data
 
 
 class DebateCategoryArticleListSerializer(serializers.ModelSerializer):
