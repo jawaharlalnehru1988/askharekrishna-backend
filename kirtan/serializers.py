@@ -80,6 +80,7 @@ class KirtanSerializer(serializers.ModelSerializer):
             'id',
             'category',
             'categoryId',
+            'singerName',
             'audioPath',
             'imagePath',
             'videoPath',

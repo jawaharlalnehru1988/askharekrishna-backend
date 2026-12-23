@@ -15,6 +15,7 @@ from .models import (
     Category,
     RagamLesson,
     MridangaLesson,
+    MridangaLessonVideo,
 )
 from .serializers import (
     CarnaticLessonPracticeSerializer,
@@ -39,7 +40,7 @@ def filter_by_category(queryset, category_value):
 class CarnaticSyllabusPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
-    max_page_size = 500
+    max_page_size = 1000
 
 
 class CarnaticLessonPracticeViewSet(viewsets.ModelViewSet):
@@ -188,6 +189,35 @@ class MridangaLessonViewSet(viewsets.ModelViewSet):
             )
 
         return queryset
+
+    @action(
+        detail=True,
+        methods=['patch'],
+        url_path=r'videos/(?P<video_id>\d+)/notes',
+        permission_classes=[AllowAny],
+        authentication_classes=[],
+    )
+    def update_video_notes(self, request, pk=None, video_id=None):
+        lesson = self.get_object()
+        try:
+            video = MridangaLessonVideo.objects.get(pk=video_id, mridanga_lesson=lesson)
+        except MridangaLessonVideo.DoesNotExist:
+            return Response({'ok': False, 'detail': 'Video not found for this lesson.'}, status=404)
+
+        notes = request.data.get('mantras_and_notes', '')
+        if not isinstance(notes, str):
+            return Response({'ok': False, 'detail': 'mantras_and_notes must be text.'}, status=400)
+        notes = notes.strip()
+        if len(notes) > 5000:
+            return Response({'ok': False, 'detail': 'Notes must be 5000 characters or fewer.'}, status=400)
+
+        video.mantras_and_notes = notes
+        video.save(update_fields=['mantras_and_notes', 'updated_at'])
+        return Response({
+            'ok': True,
+            'id': video.id,
+            'mantras_and_notes': video.mantras_and_notes,
+        })
 
 
 def slugify_name(name):

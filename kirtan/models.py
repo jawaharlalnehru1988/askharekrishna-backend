@@ -71,6 +71,13 @@ class Kirtan(models.Model):
     audioPath = models.FileField(upload_to='kirtans/audio/', max_length=500, blank=True, null=True)
     imagePath = models.ImageField(upload_to='kirtans/images/', max_length=500, blank=True, null=True)
     videoPath = models.URLField(max_length=500, blank=True, null=True)
+    singerName = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Singer / Team Name',
+        help_text="Name of the singer, devotee, or kirtan team (e.g., Madhava's Rock Band, ISKCON Bangalore)"
+    )
     order = models.PositiveIntegerField(default=0, help_text="Order for frontend sorting")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

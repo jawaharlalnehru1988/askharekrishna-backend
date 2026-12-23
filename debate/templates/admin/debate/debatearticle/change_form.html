@@ -5,6 +5,17 @@
   {{ block.super }}
   {% if original.pk and available_languages %}
   <div class="submit-row" style="margin-top:8px;">
+    <h3 style="margin-bottom: 8px;">Generate / Regenerate Audio (.m4a) via Gemini TTS</h3>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+      {% for lang in available_languages %}
+        <a href="{% url 'admin:debate_debatearticle_generate_audio' original.pk lang %}"
+           class="button"
+           style="background:#059669;color:#fff;padding:8px 16px;border-radius:4px;text-decoration:none;font-size:13px;font-weight:600;"
+           onclick="return confirm('Generate / Regenerate .m4a audio via Gemini TTS for {{ lang|upper }}?');">
+          🔊 Generate Audio (.m4a) ({{ lang|upper }})
+        </a>
+      {% endfor %}
+    </div>
     <h3 style="margin-bottom: 8px;">Add / Regenerate MCQs via OpenAI</h3>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
       {% for lang in available_languages %}

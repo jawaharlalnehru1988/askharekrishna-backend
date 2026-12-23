@@ -378,6 +378,8 @@ class MridangaLesson(models.Model):
         ('rela', 'Rela'),
         ('duggi', 'Duggi Style'),
         ('udaan', 'Udaan (Pickup Beats)'),
+        ('jhumuri', 'Jhumuri'),
+        ('khemta', 'Khemta'),
     ]
 
     tala_name = models.CharField(max_length=255, verbose_name="Tala Name")

@@ -146,18 +146,19 @@ class KirtanAdmin(admin.ModelAdmin):
     list_display = (
         'get_title',
         'category',
+        'singerName',
         'id',
         'order',
     )
     list_filter = ('category', KirtanLanguageFilter, 'created_at')
-    search_fields = ('translations__title', 'translations__authorName', 'category__name')
+    search_fields = ('translations__title', 'translations__authorName', 'singerName', 'category__name')
     readonly_fields = ('created_at', 'updated_at')
     inlines = [KirtanTranslationInline]
     actions = ['duplicate_selected_kirtans']
     save_as = True
     fieldsets = (
         ('Basic Information', {
-            'fields': ('category', 'order')
+            'fields': ('category', 'singerName', 'order')
         }),
         ('Media', {
             'fields': ('audioPath', 'imagePath', 'videoPath')
@@ -198,6 +199,7 @@ class KirtanAdmin(admin.ModelAdmin):
             with transaction.atomic():
                 duplicated = Kirtan.objects.create(
                     category=kirtan.category,
+                    singerName=kirtan.singerName,
                     audioPath=kirtan.audioPath,
                     imagePath=kirtan.imagePath,
                     videoPath=kirtan.videoPath,
